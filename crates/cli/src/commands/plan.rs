@@ -53,6 +53,7 @@ pub fn run(args: Args, cfg: &Config) -> Result<(), VygrError> {
         "query": query,
         "mode": args.mode.as_deref().or(preset.map(|_| "standard")).unwrap_or("config-defaults"),
         "provider_chain": provider,
+        "fetch_backend": cfg.fetch.mode()?.to_string(),
         "depth": { "min": depth_min, "max": depth_max },
         "breadth": breadth,
         "estimated": {

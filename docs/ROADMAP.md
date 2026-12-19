@@ -239,8 +239,22 @@ Design fixed by
       `.voyager/` (`--run-dir`, `VGR_RUN_DIR`, `[research] run_dir`
       overrides unchanged)
 
-## Unreleased
+## Phase 11: DonSeTch integration (done, `v0.10.0`, ADR-0021)
 
+Design fixed by [ADR-0021](decisions/0021-donsetch-integration.md).
+
+- [x] `donsetch` search provider: shells out to the installed/configured
+      `donsetch search --json`; registered in `BUILTIN`/`vygr providers`/
+      `vygr doctor` (`DONSETCH_BINARY` or PATH readiness) and joins `--all`
+      when ready
+- [x] `DonsetchFetch` (`donsetch fetch --json`) as a fetch rung;
+      `[fetch] backend = auto|donsetch|builtin` (env `VGR_FETCH_BACKEND`):
+      `auto` default uses donsetch first when installed and falls back to
+      the builtin HTTP -> Jina -> browser ladder; `donsetch` requires it;
+      `builtin` never invokes it
+- [x] JSON envelope/error mapping (transient exit 2/kind transient ->
+      retriable provider 503; permanent/walled non-retriable) with
+      fixture-backed parser and fake-CLI shell-out tests
 - [x] Fast-failing harness (`pi`/`claude`/`codex`) and `cmd:` backends
       report the command's stderr; a prompt written to a stdin the
       command already closed is no longer a broken-pipe error (which the

@@ -1,0 +1,15 @@
+{
+  "ok": false,
+  "error": {
+    "kind": "permanent",
+    "message": "host could not be resolved (DNS): could not resolve nonexistent.invalid"
+  },
+  "meta": {
+    "url": "https://nonexistent.invalid",
+    "code": "network.dns",
+    "errorKind": "permanent",
+    "ok": false,
+    "content_ok": false,
+    "read_status": "error"
+  }
+}

@@ -8,11 +8,14 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::VygrError;
+
 /// Effective configuration after merging all layers.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Config {
     pub default_provider: Option<String>,
     pub providers: BTreeMap<String, ProviderConf>,
+    pub fetch: FetchConf,
     pub llm: LlmConf,
     pub research: ResearchConf,
     pub politeness: PolitenessConf,
@@ -29,6 +32,66 @@ pub struct ProviderConf {
     pub enabled: Option<bool>,
     /// Endpoint override; currently only searxng needs it (instance URL).
     pub base_url: Option<String>,
+}
+
+/// Page-fetch backend mode (ADR-0021).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FetchMode {
+    /// Use donsetch first when its binary is available, else the builtin
+    /// HTTP -> Jina -> browser ladder.
+    Auto,
+    /// Require donsetch and fetch only through it.
+    Donsetch,
+    /// Plain HTTP plus the Jina/browser escalation ladder; never donsetch.
+    Builtin,
+}
+
+impl FetchMode {
+    pub fn parse(s: &str) -> Result<Self, VygrError> {
+        match s.trim().to_lowercase().as_str() {
+            "" | "auto" => Ok(FetchMode::Auto),
+            "donsetch" => Ok(FetchMode::Donsetch),
+            "builtin" => Ok(FetchMode::Builtin),
+            other => Err(VygrError::Config(format!(
+                "invalid fetch backend '{other}' (expected auto|donsetch|builtin)"
+            ))),
+        }
+    }
+}
+
+impl std::fmt::Display for FetchMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            FetchMode::Auto => "auto",
+            FetchMode::Donsetch => "donsetch",
+            FetchMode::Builtin => "builtin",
+        })
+    }
+}
+
+/// `[fetch]` section: how pages are fetched for extract/research.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FetchConf {
+    /// `"auto"` (default), `"donsetch"` or `"builtin"`.
+    pub backend: Option<String>,
+}
+
+impl Default for FetchConf {
+    fn default() -> Self {
+        Self {
+            backend: Some("auto".to_string()),
+        }
+    }
+}
+
+impl FetchConf {
+    pub fn mode(&self) -> Result<FetchMode, VygrError> {
+        match self.backend.as_deref() {
+            Some(value) => FetchMode::parse(value),
+            None => Ok(FetchMode::Auto),
+        }
+    }
 }
 
 /// LLM backend selection (ADR-0004).
@@ -159,6 +222,7 @@ impl SearchStackConf {
 struct FileConfig {
     default_provider: Option<String>,
     providers: Option<BTreeMap<String, ProviderConf>>,
+    fetch: Option<FetchOverlay>,
     llm: Option<LlmOverlay>,
     research: Option<ResearchOverlay>,
     politeness: Option<PolitenessOverlay>,
@@ -273,6 +337,20 @@ impl PolitenessOverlay {
     }
 }
 
+/// Present-fields-only view of `[fetch]`.
+#[derive(Debug, Default, Deserialize)]
+struct FetchOverlay {
+    backend: Option<String>,
+}
+
+impl FetchOverlay {
+    fn apply(self, to: &mut FetchConf) {
+        if let Some(v) = self.backend {
+            to.backend = Some(v);
+        }
+    }
+}
+
 /// Present-fields-only view of `[cache]`.
 #[derive(Debug, Default, Deserialize)]
 struct CacheOverlay {
@@ -329,6 +407,9 @@ impl Config {
         if let Ok(v) = std::env::var("VGR_LLM_MODEL") {
             cfg.llm.model = Some(v);
         }
+        if let Ok(v) = std::env::var("VGR_FETCH_BACKEND") {
+            cfg.fetch.backend = Some(v);
+        }
 
         cfg
     }
@@ -344,6 +425,9 @@ impl Config {
                 }
                 if let Some(providers) = file.providers {
                     self.providers.extend(providers);
+                }
+                if let Some(fetch) = file.fetch {
+                    fetch.apply(&mut self.fetch);
                 }
                 if let Some(llm) = file.llm {
                     llm.apply(&mut self.llm);
@@ -393,6 +477,11 @@ default_provider = "ddgs,brave"
 #   model   = "qwen3:8b"
 backend = "openrouter"
 model = "anthropic/claude-sonnet-4.5"
+
+[fetch]
+# Page fetching: auto (donsetch first when installed, else builtin
+# HTTP -> Jina -> browser ladder), donsetch (require donsetch), or builtin.
+backend = "auto"
 
 [research]
 depth_min = 2
@@ -476,6 +565,22 @@ mod tests {
         assert_eq!(cfg2.politeness.max_retries, 0);
         assert_eq!(cfg2.politeness.overrides.get("ddgs"), Some(&1_200));
         assert_eq!(cfg2.politeness.overrides.get("brave"), Some(&400));
+    }
+
+    #[test]
+    fn fetch_backend_defaults_merges_and_validates() {
+        assert_eq!(FetchConf::default().mode().unwrap(), FetchMode::Auto);
+        let file: FileConfig = toml::from_str("[fetch]\nbackend = \"donsetch\"\n").unwrap();
+        let mut cfg = Config::default();
+        file.fetch.unwrap().apply(&mut cfg.fetch);
+        assert_eq!(cfg.fetch.mode().unwrap(), FetchMode::Donsetch);
+        // A later layer that does not mention [fetch] leaves it intact.
+        let file: FileConfig = toml::from_str("[research]\nbreadth = 2\n").unwrap();
+        assert!(file.fetch.is_none());
+        assert_eq!(cfg.fetch.mode().unwrap(), FetchMode::Donsetch);
+        assert_eq!(FetchMode::parse("builtin").unwrap(), FetchMode::Builtin);
+        assert!(FetchMode::parse("bogus").is_err());
+        assert_eq!(FetchMode::Donsetch.to_string(), "donsetch");
     }
 
     #[test]

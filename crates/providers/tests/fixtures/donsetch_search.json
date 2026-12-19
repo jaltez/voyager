@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "content": "# Search results\n1. https://blog.rust-lang.org/2023/12/21/async-fn-rpit-in-traits/ · Announcing `async fn` and return-position `impl Trait` in traits | Rust Blog",
+  "meta": {
+    "ok": true,
+    "results": [
+      {
+        "title": "Announcing `async fn` and return-position `impl Trait` in traits | Rust Blog",
+        "url": "https://blog.rust-lang.org/2023/12/21/async-fn-rpit-in-traits/",
+        "snippet": "2023-12-21 · The Rust Async Working Group is excited to announce major progress towards enabling `async fn` in traits.",
+        "score": 2.296,
+        "consensus": 2,
+        "engines": ["exa-mcp", "google-cse"]
+      },
+      {
+        "title": "async_trait - Rust",
+        "url": "https://docs.rs/async-trait/latest/async_trait/",
+        "snippet": "Type erasure for async trait methods.",
+        "score": 1.815,
+        "consensus": 2,
+        "engines": ["exa-mcp", "keenable"]
+      },
+      {
+        "title": "Non-http entry is skipped",
+        "url": "ipfs://not-a-web-url",
+        "snippet": "not a usable citation URL"
+      }
+    ],
+    "provider": "keyless",
+    "requested_results": 3,
+    "returned_results": 3,
+    "confidence": "medium"
+  }
+}

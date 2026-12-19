@@ -106,6 +106,7 @@ pub async fn run(args: Args, http: reqwest::Client, cfg: &Config) -> Result<(), 
             .or_else(|| std::env::var("VGR_RUN_DIR").ok())
             .or_else(|| cfg.research.run_dir.clone()),
         stack: vygr_core::config::SearchStackConf::from_config(cfg),
+        fetch: cfg.fetch.clone(),
         time_range: match cfg.research.time_range.as_deref() {
             Some(s) => Some(vygr_core::provider::TimeRange::parse(s)?),
             None => None,

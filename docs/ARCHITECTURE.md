@@ -10,7 +10,7 @@ backends.
 voyager/
 ├── crates/
 │   ├── core/        vygr-core       types, provider traits, config, error contract
-│   ├── providers/   vygr-providers  10 search backends, fetch escalation, cache/throttle, chains
+│   ├── providers/   vygr-providers  12 search backends (incl. donsetch), fetch escalation, cache/throttle, chains
 │   ├── llm/         vygr-llm        LlmClient trait, OpenAI-compat, models.dev, harness
 │   ├── research/    vygr-research   planner, scoring, orchestrator, run artifacts
 │   └── cli/         vygr (binary)   command surface, output rendering, exit codes, MCP
@@ -28,8 +28,8 @@ Everything pluggable hangs off three traits in `vygr-core`:
 
 | trait              | implementations                                | role                       |
 |--------------------|------------------------------------------------|----------------------------|
-| `SearchProvider`   | `ddgs`, `brave`, `tavily`, `searxng`, `exa`, `serper`, `jina`, `kagi` + keyless academic `openalex`, `semanticscholar`, `arxiv` | normalized web search |
-| `FetchProvider`    | `HttpFetch` + escalation ladder (Jina reader, PDF; headless browser behind the `browser` feature, validated against real Chrome) | URL -> plain text |
+| `SearchProvider`   | `ddgs`, `brave`, `tavily`, `searxng`, `exa`, `serper`, `jina`, `kagi` + keyless academic `openalex`, `semanticscholar`, `arxiv` + optional `donsetch` CLI | normalized web search |
+| `FetchProvider`    | `HttpFetch` + `DonsetchFetch` (optional `[fetch] backend`, ADR-0021) + escalation ladder (Jina reader, PDF; headless browser behind the `browser` feature, validated against real Chrome) | URL -> plain text |
 | `LlmClient`        | `OpenAiCompatible` (incl. Ollama), `HarnessLlm`, `CmdLlm` (`cmd:<template>`) | chat completions         |
 
 Combinators in `vygr-providers` give the multi-provider behavior:
@@ -38,6 +38,15 @@ Combinators in `vygr-providers` give the multi-provider behavior:
   set wins; failures degrade to the next.
 - **Fan-out** (`--all`): concurrent search across providers, merged and
   deduplicated by normalized URL, recording which providers returned each hit.
+- **DonSeTch integration (ADR-0021)**: the optional `donsetch` CLI (same
+  configured engine as its MCP server: keys, proxies, browser, adapters) is
+  wrapped as `DonsetchSearch` and `DonsetchFetch`, invoking
+  `donsetch search|fetch --json` per call. `[fetch] backend = auto`
+  (default) tries donsetch first when its binary is available and falls
+  back to the builtin ladder; `donsetch` requires it; `builtin` never
+  invokes it. JSON envelopes are parsed without new dependencies and
+  donsetch exit classes (1 permanent, 2 transient, 3 walled) map onto
+  `VygrError` (transient becomes a retriable 503-provider error).
 
 ## LLM backends (ADR-0004)
 
@@ -110,7 +119,7 @@ a finished run offline from its saved evidence.
 ## Configuration precedence
 
 ```
-CLI flags > env (VGR_DEFAULT_PROVIDER, VGR_LLM_BACKEND, VGR_LLM_MODEL, VGR_RUN_DIR)
+CLI flags > env (VGR_DEFAULT_PROVIDER, VGR_LLM_BACKEND, VGR_LLM_MODEL, VGR_FETCH_BACKEND, VGR_RUN_DIR)
          > project .voyager.toml (walked up from cwd)
          > user ~/.config/voyager/config.toml
          > defaults
@@ -120,7 +129,9 @@ Config file sections merge **per field**: a file only overrides the keys
 it actually sets, so a project `.voyager.toml` cannot reset user-level
 settings it does not mention. API keys are never written by vygr;
 providers read their own env vars (`BRAVE_API_KEY`, `TAVILY_API_KEY`, …).
-`vygr providers` reports readiness.
+`vygr providers` reports readiness. Page fetching is selected by
+`[fetch] backend = auto|donsetch|builtin` (env `VGR_FETCH_BACKEND`,
+ADR-0021); `auto` prefers the installed `donsetch` CLI when present.
 
 ## CLI machine contract (ADR-0008, ADR-0016)
 

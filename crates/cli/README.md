@@ -4,7 +4,9 @@ Configurable deep-research CLI, written in Rust. Binary: **`vygr`**.
 
 Search the web through provider chains (keyless DuckDuckGo out of the box,
 plus Brave, Tavily, Exa, Serper, Jina and Kagi behind env keys, keyless
-OpenAlex, Semantic Scholar and arXiv for papers, and self-hosted SearXNG), fetch and reduce pages to text, and run a
+OpenAlex, Semantic Scholar and arXiv for papers, self-hosted SearXNG, and
+the optional DonSeTch CLI (`donsetch`) for search and fetching), fetch and
+reduce pages to text, and run a
 full plan-search-synthesize research loop over any LLM backend: a
 models.dev provider, local Ollama, a custom OpenAI-compatible endpoint,
 any command that reads stdin and writes stdout (`--llm "cmd:…"`), or
@@ -15,6 +17,12 @@ trail on disk.
 ```sh
 # keyless search, no config needed
 vygr search "rust vs zig webassembly 2026" --max-results 5
+
+# route search through the installed/configured DonSeTch CLI
+vygr search "rust async" --provider donsetch
+
+# page fetches use donsetch first when installed ([fetch] backend = "auto")
+vygr extract https://example.com --max-chars 8000
 
 # results + inlined page content, machine output
 vygr search "oxidized borrows" --extract-top 3 --format json
@@ -43,16 +51,16 @@ cargo install --path crates/cli --bin vygr  # from a checkout
 
 | command | purpose |
 |---|---|
-| `vygr search <q>` | provider-chain search; `--all` concurrent fan-out with dedup, `--extract-top N` inlines content, `--format jsonl` streams one JSON per result, `--time-range day\|week\|month\|year`, `--include-domains`/`--exclude-domains`, `--safe-search` (Tavily only; other providers ignore it), `--no-cache`/`--cache-ttl` |
-| `vygr extract <urls>` | fetch pages, reduce to plain text |
+| `vygr search <q>` | provider-chain search (`--provider donsetch` routes through the DonSeTch CLI); `--all` concurrent fan-out with dedup, `--extract-top N` inlines content, `--format jsonl` streams one JSON per result, `--time-range day\|week\|month\|year`, `--include-domains`/`--exclude-domains`, `--safe-search` (Tavily only; other providers ignore it), `--no-cache`/`--cache-ttl` |
+| `vygr extract <urls>` | fetch pages, reduce to plain text; `[fetch] backend = auto\|donsetch\|builtin` (`auto` prefers an installed `donsetch`) |
 | `vygr research <q>` | iterative loop: plan → levels (search → fetch → BM25 → reflect) → synthesize with citation verification; `--mode quick\|standard\|deep\|exhaustive`, `--depth 2..4`, `--breadth`, `--budget-usd`, `--output-schema <file>`, `--events` (NDJSON lifecycle stream), `--brief-only`, `--run-dir <path>`, `--language`, `--llm <spec>`; artifacts under `.voyager/<run>/` |
 | `vygr plan <q>` | offline preflight of a research run |
-| `vygr providers` | search providers, required env vars, readiness |
+| `vygr providers` | search providers, required env vars/binaries, readiness |
 | `vygr models [provider]` | browse the models.dev catalog and pricing |
 | `vygr schema` | machine-readable self-description derived from the CLI itself (every flag, default and choice) |
 | `vygr config` | effective configuration + file paths |
 | `vygr init --agent pi\|claude-code\|… [--detect] [--mcp]` | install the agent skill (+`references/`); `--detect` probes the running harness; `--mcp` registers the MCP server (see below) |
-| `vygr doctor` | environment self-check: providers, LLM backend, dirs, skill freshness |
+| `vygr doctor` | environment self-check: providers, fetch backend, LLM backend, dirs, skill freshness |
 | `vygr cache dir\|clear` | inspect or clear the search cache |
 | `vygr serve [--http IP:PORT] [--token SECRET]` | MCP server: stdio by default, Streamable HTTP with `--http` (`search`, `extract`, `research`, `get_artifact`) |
 | `vygr update` | self-update from crates.io (`--check` reports only) |
@@ -68,10 +76,13 @@ reads the query from stdin. `vygr schema` explains itself.
 ## Configuration
 
 `~/.config/voyager/config.toml`, project `.voyager.toml`, or env
-(`VGR_DEFAULT_PROVIDER`, `VGR_LLM_BACKEND`, `VGR_LLM_MODEL`). Provider keys
-are env-only (`BRAVE_API_KEY`, `TAVILY_API_KEY`). See
-`vygr config` for the effective layering and
-[ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
+(`VGR_DEFAULT_PROVIDER`, `VGR_LLM_BACKEND`, `VGR_LLM_MODEL`,
+`VGR_FETCH_BACKEND`). Provider keys are env-only (`BRAVE_API_KEY`,
+`TAVILY_API_KEY`). The optional `donsetch` provider/fetcher shells out to
+the installed DonSeTch CLI (`DONSETCH_BINARY` overrides the binary on PATH)
+and inherits its keys, proxies, browser and cache. See `vygr config` for
+the effective layering and [ARCHITECTURE.md](docs/ARCHITECTURE.md) for
+details.
 
 ```toml
 default_provider = "ddgs,brave"
@@ -79,6 +90,11 @@ default_provider = "ddgs,brave"
 [llm]
 backend = "openrouter"
 model = "anthropic/claude-sonnet-4.5"
+
+[fetch]
+# auto: donsetch first when installed, else builtin HTTP -> Jina -> browser
+# donsetch: require donsetch; builtin: never use donsetch
+backend = "auto"
 
 [research]
 depth_min = 2
@@ -143,11 +159,22 @@ budget_usd = 0.50
   run artifacts, caching and distribution.
 - [Comparative analysis](docs/research/comparative-analysis.md): what was
   borrowed from tvly, GPT Researcher, hsearch, Web Forager and Librarium.
-- [Roadmap](docs/ROADMAP.md): phases 0-3 and 6-10 shipped; open items:
+- [Roadmap](docs/ROADMAP.md): phases 0-3 and 6-11 shipped; open items:
   skill publishing (needs a public repo) and full OAuth Resource-Server
   support for the MCP HTTP server.
 
 ## Status
+
+Phase 11 complete (`v0.10.0`, ADR-0021): optional `donsetch` search
+provider (`--provider donsetch`, listed by `vygr providers`/`doctor`,
+joins `--all` when its binary is ready) and fetch backend
+(`[fetch] backend = auto|donsetch|builtin`, env `VGR_FETCH_BACKEND`) that
+shells out to the installed/configured `donsetch` CLI. Default `auto`
+uses donsetch first when present and falls back to the builtin
+HTTP/Jina/browser ladder; `DONSETCH_BINARY` overrides the binary. Also
+included: fast-failing LLM harness/`cmd:` backends now report stderr,
+and a prompt written to a closed stdin no longer raises a broken-pipe
+error.
 
 Phase 10 complete (`v0.9.1`, ADR-0020): deferred items delivered —
 `--safe-search` passthrough (Tavily, cache-keyed), MCP

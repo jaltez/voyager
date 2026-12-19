@@ -20,9 +20,10 @@ rustfmt.toml: default behavior only, stable toolchain
 
 - `crates/core` — types, provider traits, config (`config.rs`), the error
   taxonomy and exit-code contract (`error.rs`, ADR-0008).
-- `crates/providers` — 10 search backends (`ddgs`, `brave`, `tavily`,
-  `searxng`, `exa`, `serper`, `jina`, `kagi`, `openalex`, `s2`), fetch +
-  escalation ladder, cache, politeness throttle, circuit breaker.
+- `crates/providers` — 12 search backends (`ddgs`, `brave`, `tavily`,
+  `searxng`, `exa`, `serper`, `jina`, `kagi`, `openalex`, `s2`, `arxiv`,
+  `donsetch`), fetch + escalation ladder (incl. optional donsetch rung),
+  cache, politeness throttle, circuit breaker.
 - `crates/llm` — `LlmClient` backends: harness shell-out (pi/claude/codex),
   native Ollama, OpenAI-compatible, models.dev catalog.
 - `crates/research` — planner, BM25 scoring, orchestrator, citation

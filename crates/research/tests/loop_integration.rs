@@ -156,6 +156,10 @@ fn request(port: u16, tmp: &tempfile::TempDir) -> ResearchRequest {
             cache: CacheConf::default(),
             providers,
         },
+        // Keep the ladder hermetic even on machines with donsetch installed.
+        fetch: vygr_core::config::FetchConf {
+            backend: Some("builtin".into()),
+        },
         time_range: None,
         include_domains: vec![],
         exclude_domains: vec![],

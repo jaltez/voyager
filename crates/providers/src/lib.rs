@@ -6,6 +6,7 @@ mod brave;
 mod browser;
 mod cache;
 mod ddgs;
+mod donsetch;
 mod escalate;
 mod exa;
 mod fetch;
@@ -37,7 +38,7 @@ use vygr_core::VygrError;
 /// `S2_API_KEY` to be considered ready (its anonymous tier is tight).
 pub const BUILTIN: &[&str] = &[
     "ddgs", "brave", "tavily", "searxng", "exa", "serper", "jina", "kagi", "openalex", "s2",
-    "arxiv",
+    "arxiv", "donsetch",
 ];
 
 /// Map an alias to its canonical provider id.
@@ -54,7 +55,36 @@ pub fn canonical(id: &str) -> Option<&'static str> {
         "openalex" => Some("openalex"),
         "s2" | "semantic" | "semanticscholar" => Some("s2"),
         "arxiv" => Some("arxiv"),
+        "donsetch" | "ds" => Some("donsetch"),
         _ => None,
+    }
+}
+
+/// Whether a provider can be used right now. Env-keyed providers need
+/// their key; searxng needs an instance URL; donsetch needs its binary
+/// (found via `DONSETCH_BINARY` or PATH); the rest are keyless.
+pub fn ready(id: &str, cfg: &vygr_core::Config) -> bool {
+    let Some(id) = canonical(id) else {
+        return false;
+    };
+    if let Some(env) = env_requirement(id) {
+        return std::env::var(env)
+            .map(|v| !v.trim().is_empty())
+            .unwrap_or(false);
+    }
+    match id {
+        "searxng" => {
+            cfg.providers
+                .get("searxng")
+                .and_then(|p| p.base_url.as_deref())
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false)
+                || std::env::var("SEARXNG_BASE_URL")
+                    .map(|v| !v.trim().is_empty())
+                    .unwrap_or(false)
+        }
+        "donsetch" => donsetch::available(),
+        _ => true,
     }
 }
 
@@ -163,6 +193,7 @@ pub fn build_chain(
                 Some("openalex") => Box::new(openalex::OpenAlexSearch::new(http.clone())),
                 Some("s2") => Box::new(semanticscholar::SemanticScholarSearch::new(http.clone())),
                 Some("arxiv") => Box::new(arxiv::ArxivSearch::new(http.clone())),
+                Some("donsetch") => Box::new(donsetch::DonsetchSearch::new()),
                 Some("searxng") => {
                     let configured = stack
                         .providers

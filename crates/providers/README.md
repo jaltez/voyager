@@ -1,11 +1,13 @@
 # vygr-providers
 
 Search and fetch providers for the [vygr](https://crates.io/crates/vygr)
-deep research CLI: eight web-search backends (keyless DuckDuckGo, Brave,
-Tavily, SearXNG, Exa, Serper, Jina, Kagi), an HTTP page fetcher with
-structured markdown extraction, plus the multi-provider combinators:
-ordered fallback chains, concurrent fan-out with URL dedup, disk cache
-with query-class TTLs and per-provider rate limiting with retry/backoff.
+deep research CLI: web-search backends (keyless DuckDuckGo, Brave,
+Tavily, SearXNG, Exa, Serper, Jina, Kagi, keyless academic OpenAlex /
+Semantic Scholar / arXiv, and the optional DonSeTch CLI `donsetch`), an
+HTTP/Jina/browser fetch ladder with structured markdown extraction, plus
+the multi-provider combinators: ordered fallback chains, concurrent
+fan-out with URL dedup, disk cache with query-class TTLs and per-provider
+rate limiting with retry/backoff.
 
 ```rust
 use vygr_core::config::{CacheConf, PolitenessConf, SearchStackConf};

@@ -40,8 +40,9 @@ pub(crate) fn build_schema() -> serde_json::Value {
             "<models.dev provider>:<model>  e.g. openrouter:anthropic/claude-sonnet-4.5"
         ],
         "config": {
-            "precedence": "CLI flags > VGR_DEFAULT_PROVIDER/VGR_LLM_BACKEND/VGR_LLM_MODEL env > project .voyager.toml > ~/.config/voyager/config.toml > defaults",
+            "precedence": "CLI flags > VGR_DEFAULT_PROVIDER/VGR_LLM_BACKEND/VGR_LLM_MODEL/VGR_FETCH_BACKEND env > project .voyager.toml > ~/.config/voyager/config.toml > defaults",
             "keys_are_env_only": "API keys are never stored in config files; providers read their own env vars (see `vygr providers`)",
+            "fetch_backend": "[fetch] backend = auto|donsetch|builtin; auto prefers the installed donsetch CLI and falls back to the builtin ladder; DONSETCH_BINARY overrides the binary on PATH",
             "sections_merge_per_field": "a config file section only overrides the fields it sets; other layers' values survive"
         }
     })

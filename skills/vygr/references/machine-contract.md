@@ -31,12 +31,15 @@ was too narrow — reframe rather than retry verbatim.
 
 - `vygr providers --format json` — which search backends are ready; env var
   names only (values are never printed). Keyless by default: `ddgs` +
-  `openalex` (+ `s2` with `S2_API_KEY`).
+  `openalex` (+ `s2` with `S2_API_KEY`). `donsetch` is ready when the
+  `donsetch` CLI is on PATH (`DONSETCH_BINARY` overrides the path) and
+  inherits its keys, proxies and browser from its own config.
 - `vygr models [provider] --format json` — models.dev catalog: models and
   $/1M pricing for `--llm` specs.
 - `vygr doctor --format json` — one-shot environment check: config layers,
-  provider readiness, LLM backend reachability, cache/run-dir writability,
-  installed skill freshness. Exit 3 when something is broken.
+  provider readiness, fetch backend, LLM backend reachability,
+  cache/run-dir writability, installed skill freshness. Exit 3 when
+  something is broken.
 - `vygr plan "q"` — offline preflight of a research run (depth, sub-query
   count, estimated LLM calls); always JSON, no network.
 - `vygr eval <run-prefix>` — deterministic quality scorecard for a
@@ -50,7 +53,8 @@ was too narrow — reframe rather than retry verbatim.
 - `--depth "3"` or `"2..4"` (LLM picks within range), `--breadth N`,
   `--budget-usd X` (hard cap; vygr degrades to a deterministic report or
   abstains rather than overshooting).
-- `--provider "ddgs,brave"` fallback chain; time-range/domain/language
+- `--provider "ddgs,brave"` fallback chain (`donsetch` is a provider id;
+  `--all` includes it when its binary is ready); time-range/domain/language
   filters come from config (`[research]` in `.voyager.toml`).
 - `--output-schema <file>` — JSON Schema the answer must satisfy; output is
   a JSON object (best-effort enforcement across backends; parse-validated).
@@ -113,9 +117,15 @@ non-loopback `Host` or `Origin` get 403 (DNS-rebinding guard).
 ## Config
 
 Precedence: CLI flags > `VGR_DEFAULT_PROVIDER` / `VGR_LLM_BACKEND` /
-`VGR_LLM_MODEL` / `VGR_RUN_DIR` env > project `.voyager.toml` >
-`~/.config/voyager/config.toml` > defaults. Sections merge per field: a
-project file setting one key does not reset other layers' keys. API keys
-are read from the environment only — never store them in config files.
-`vygr config --format json` shows the effective result and which files
-contributed.
+`VGR_LLM_MODEL` / `VGR_FETCH_BACKEND` / `VGR_RUN_DIR` env > project
+`.voyager.toml` > `~/.config/voyager/config.toml` > defaults. Sections
+merge per field: a project file setting one key does not reset other
+layers' keys. API keys are read from the environment only — never store
+them in config files. `vygr config --format json` shows the effective
+result and which files contributed.
+
+Page fetching: `[fetch] backend = "auto" | "donsetch" | "builtin"`
+(default `auto`). `auto` tries the installed `donsetch` CLI first and
+falls back to the builtin HTTP -> Jina -> browser ladder; `donsetch`
+requires the binary; `builtin` never invokes it. `DONSETCH_BINARY`
+overrides the donsetch binary path.

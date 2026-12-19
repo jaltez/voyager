@@ -2,7 +2,7 @@
 name: vygr
 description: Deep, multi-source web research using the vygr CLI (voyager). Use when a task needs exhaustive, well-cited investigation of a topic, such as comparing options, mapping a technology or market landscape, or fact-finding that benefits from multiple independent sources, rather than a single quick lookup.
 license: MIT
-version: 0.9.1
+version: 0.10.0
 ---
 
 # Voyager deep research (vygr)
@@ -17,10 +17,11 @@ backend — including *your own harness LLM* with `--llm pi` (or `claude` /
 
 ```sh
 vygr search "rust vs zig wasm benchmarks" --max-results 5
+vygr search "q" --provider donsetch              # via installed DonSeTch CLI
 vygr search "q" --extract-top 3 --format json    # results + inlined page content
 vygr search "q" --format jsonl                   # one JSON object per result (pipe-friendly)
 vygr extract https://example.com/page --max-chars 12000
-vygr doctor --format json                        # what works right now (providers, LLM, dirs)
+vygr doctor --format json                        # what works right now (providers, fetch, LLM, dirs)
 ```
 
 ## Deep research
@@ -57,6 +58,11 @@ offline with `vygr runs resume <name> --llm <spec>` (no new searches).
 - As an MCP server (`vygr serve` over stdio) vygr exposes `search`,
   `extract`, `research` and `get_artifact`; page long artifacts with
   `get_artifact` instead of reading whole files into context.
+- **DonSeTch**: when the `donsetch` CLI is installed, page fetches use it
+  first by default (`[fetch] backend = "auto"`, env `VGR_FETCH_BACKEND`,
+  values `auto|donsetch|builtin`; `DONSETCH_BINARY` overrides the binary,
+  and `builtin` disables it). `--provider donsetch` routes search through
+  the same configured engine.
 
 ## References (load on demand)
 

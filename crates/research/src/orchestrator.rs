@@ -69,6 +69,8 @@ pub struct ResearchRequest {
     pub run_dir_base: Option<String>,
     /// Politeness, cache and per-provider settings for the search stack.
     pub stack: vygr_core::config::SearchStackConf,
+    /// Page-fetch backend (`[fetch] backend`, ADR-0021).
+    pub fetch: vygr_core::config::FetchConf,
     /// Filters applied to every research search (M1.3).
     pub time_range: Option<vygr_core::provider::TimeRange>,
     pub include_domains: Vec<String>,
@@ -305,8 +307,11 @@ pub async fn run(
         &req.stack,
         &vygr_providers::CacheOptions::default(),
     )?;
-    let fetcher =
-        vygr_providers::EscalatingFetch::new(vygr_providers::HttpFetch::new(http.clone()), http);
+    let fetcher = vygr_providers::EscalatingFetch::from_conf(
+        vygr_providers::HttpFetch::new(http.clone()),
+        http,
+        &req.fetch,
+    )?;
 
     let mut visited: HashSet<String> = HashSet::new();
     let mut sources: Vec<Source> = Vec::new();

@@ -3,16 +3,16 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.9.1"
+version = "0.10.0"
 edition = "2021"
 license = "MIT"
 authors = ["Javier Altez"]
 
 [workspace.dependencies]
-vygr-core = { path = "crates/core", version = "0.9.1" }
-vygr-providers = { path = "crates/providers", version = "0.9.1" }
-vygr-llm = { path = "crates/llm", version = "0.9.1" }
-vygr-research = { path = "crates/research", version = "0.9.1" }
+vygr-core = { path = "crates/core", version = "0.10.0" }
+vygr-providers = { path = "crates/providers", version = "0.10.0" }
+vygr-llm = { path = "crates/llm", version = "0.10.0" }
+vygr-research = { path = "crates/research", version = "0.10.0" }
 
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

@@ -2,6 +2,7 @@
 
 use clap::Args as ClapArgs;
 use futures::future::join_all;
+use vygr_core::config::Config;
 use vygr_core::provider::FetchProvider;
 use vygr_core::types::FetchPage;
 use vygr_core::VygrError;
@@ -21,12 +22,15 @@ pub struct Args {
     pub max_chars: usize,
 }
 
-pub async fn run(args: Args, http: reqwest::Client) -> Result<(), VygrError> {
+pub async fn run(args: Args, http: reqwest::Client, cfg: &Config) -> Result<(), VygrError> {
     if args.urls.is_empty() {
         return Err(VygrError::Config("no URLs given".to_string()));
     }
-    let fetcher =
-        vygr_providers::EscalatingFetch::new(vygr_providers::HttpFetch::new(http.clone()), http);
+    let fetcher = vygr_providers::EscalatingFetch::from_conf(
+        vygr_providers::HttpFetch::new(http.clone()),
+        http.clone(),
+        &cfg.fetch,
+    )?;
     let pages = join_all(args.urls.iter().map(|u| fetcher.fetch(u, args.max_chars))).await;
 
     let mut ok: Vec<FetchPage> = Vec::new();
@@ -40,7 +44,7 @@ pub async fn run(args: Args, http: reqwest::Client) -> Result<(), VygrError> {
         }
     }
     if ok.is_empty() {
-        return Err(VygrError::provider("http", "every fetch failed"));
+        return Err(VygrError::provider("fetch", "every fetch failed"));
     }
     println!("{}", render_pages(args.format, &ok));
     Ok(())

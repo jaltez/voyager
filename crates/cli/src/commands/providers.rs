@@ -22,30 +22,16 @@ pub fn run(args: Args, cfg: &Config) -> Result<(), VygrError> {
         .iter()
         .map(|id| {
             let env = vygr_providers::env_requirement(id);
-            let ready = match env {
-                Some(name) => std::env::var(name)
-                    .map(|v| !v.trim().is_empty())
-                    .unwrap_or(false),
-                // searxng is keyless but needs an instance URL.
-                None if *id == "searxng" => {
-                    let configured = cfg
-                        .providers
-                        .get("searxng")
-                        .and_then(|p| p.base_url.clone())
-                        .or_else(|| {
-                            std::env::var("SEARXNG_BASE_URL")
-                                .ok()
-                                .filter(|v| !v.trim().is_empty())
-                        });
-                    configured.is_some()
-                }
-                None => true,
+            let requires = match *id {
+                "searxng" => Some("base_url"),
+                "donsetch" => Some("binary"),
+                _ => None,
             };
             serde_json::json!({
                 "id": id,
                 "requires_env": env,
-                "requires": if *id == "searxng" { Some("base_url") } else { None },
-                "ready": ready,
+                "requires": requires,
+                "ready": vygr_providers::ready(id, cfg),
                 "in_default_chain": default_chain.split(',').any(|p| vygr_providers::canonical(p) == Some(*id)),
             })
         })
@@ -56,11 +42,14 @@ pub fn run(args: Args, cfg: &Config) -> Result<(), VygrError> {
         GenericFormat::Table => {
             println!(
                 "{:<8}  {:<18}  {:<8}  IN DEFAULT CHAIN",
-                "ID", "REQUIRES ENV", "READY"
+                "ID", "REQUIRES", "READY"
             );
             println!("{}", "-".repeat(60));
             for row in &rows {
-                let env = row["requires_env"].as_str().unwrap_or("-");
+                let requires = row["requires_env"]
+                    .as_str()
+                    .or_else(|| row["requires"].as_str())
+                    .unwrap_or("-");
                 let ready = if row["ready"].as_bool().unwrap_or(false) {
                     "yes"
                 } else {
@@ -74,7 +63,7 @@ pub fn run(args: Args, cfg: &Config) -> Result<(), VygrError> {
                 println!(
                     "{:<8}  {:<18}  {:<8}  {}",
                     row["id"].as_str().unwrap_or("?"),
-                    env,
+                    requires,
                     ready,
                     in_chain
                 );

@@ -88,7 +88,7 @@ async fn main() {
 
     let result = match cli.command {
         Commands::Search(args) => commands::search::run(args, http, &cfg).await,
-        Commands::Extract(args) => commands::extract::run(args, http).await,
+        Commands::Extract(args) => commands::extract::run(args, http, &cfg).await,
         Commands::Research(args) => commands::research::run(args, http, &cfg).await,
         Commands::Plan(args) => commands::plan::run(args, &cfg),
         Commands::Providers(args) => commands::providers::run(args, &cfg),

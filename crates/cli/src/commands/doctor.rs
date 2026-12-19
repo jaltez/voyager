@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use clap::Args as ClapArgs;
-use vygr_core::config::Config;
+use vygr_core::config::{Config, FetchMode};
 use vygr_core::VygrError;
 
 use crate::output::GenericFormat;
@@ -54,6 +54,7 @@ pub async fn run(args: Args) -> Result<(), VygrError> {
     let mut checks = Vec::new();
     run_config_checks(&mut checks);
     run_provider_checks(&Config::load(), &mut checks);
+    run_fetch_check(&Config::load(), &mut checks);
     run_llm_checks(&Config::load(), &mut checks).await;
     run_fs_checks(&Config::load(), &mut checks);
     run_skill_checks(&mut checks);
@@ -107,27 +108,14 @@ fn run_provider_checks(cfg: &Config, checks: &mut Vec<Check>) {
     let mut ready = Vec::new();
     let mut missing = Vec::new();
     for id in vygr_providers::BUILTIN {
-        let env = vygr_providers::env_requirement(id);
-        let is_ready = match env {
-            Some(name) => std::env::var(name)
-                .map(|v| !v.trim().is_empty())
-                .unwrap_or(false),
-            None if *id == "searxng" => cfg
-                .providers
-                .get("searxng")
-                .and_then(|p| p.base_url.clone())
-                .or_else(|| {
-                    std::env::var("SEARXNG_BASE_URL")
-                        .ok()
-                        .filter(|v| !v.trim().is_empty())
-                })
-                .is_some(),
-            None => true,
-        };
-        if is_ready {
+        if vygr_providers::ready(id, cfg) {
             ready.push(*id);
-        } else if let Some(name) = env {
+        } else if let Some(name) = vygr_providers::env_requirement(id) {
             missing.push(format!("{id} ({name})"));
+        } else if *id == "searxng" {
+            missing.push("searxng (base_url)".to_string());
+        } else if *id == "donsetch" {
+            missing.push("donsetch (binary)".to_string());
         }
     }
     if ready.is_empty() {
@@ -145,9 +133,39 @@ fn run_provider_checks(cfg: &Config, checks: &mut Vec<Check>) {
     };
     let mut detail = format!("ready: {}", ready.join(", "));
     if !missing.is_empty() {
-        detail.push_str(&format!("; missing keys: {}", missing.join(", ")));
+        detail.push_str(&format!("; missing: {}", missing.join(", ")));
     }
     checks.push(check("providers", status, detail));
+}
+
+fn run_fetch_check(cfg: &Config, checks: &mut Vec<Check>) {
+    let donsetch_ready = vygr_providers::ready("donsetch", cfg);
+    let (status, detail) = match cfg.fetch.mode() {
+        Ok(FetchMode::Builtin) => (
+            Status::Ok,
+            "backend: builtin (plain HTTP -> Jina -> browser)".to_string(),
+        ),
+        Ok(FetchMode::Auto) => (
+            Status::Ok,
+            if donsetch_ready {
+                "backend: auto (donsetch first, builtin fallback)".to_string()
+            } else {
+                "backend: auto (donsetch not found; builtin ladder)".to_string()
+            },
+        ),
+        Ok(FetchMode::Donsetch) => {
+            if donsetch_ready {
+                (Status::Ok, "backend: donsetch".to_string())
+            } else {
+                (
+                    Status::Fail,
+                    "backend donsetch requires the donsetch binary; install donsetch or set DONSETCH_BINARY".to_string(),
+                )
+            }
+        }
+        Err(e) => (Status::Fail, e.to_string()),
+    };
+    checks.push(check("fetch", status, detail));
 }
 
 /// Which kind of LLM backend a spec names; harness specs are probed by

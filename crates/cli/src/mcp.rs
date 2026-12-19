@@ -500,10 +500,12 @@ async fn call_tool(
                 .and_then(Value::as_u64)
                 .unwrap_or(8_000)
                 .clamp(200, 100_000) as usize;
-            let fetcher = vygr_providers::EscalatingFetch::new(
+            let fetcher = vygr_providers::EscalatingFetch::from_conf(
                 vygr_providers::HttpFetch::new(server.http.clone()),
                 server.http.clone(),
-            );
+                &server.config.fetch,
+            )
+            .map_err(|e| (-32602_i64, e.to_string()))?;
             let mut pages: Vec<Value> = Vec::new();
             for url in urls {
                 match fetcher.fetch(&url, max_chars).await {
@@ -560,6 +562,7 @@ async fn call_tool(
                     .unwrap_or_else(|| "ddgs".to_string()),
                 run_dir_base: server.config.research.run_dir.clone(),
                 stack: vygr_core::config::SearchStackConf::from_config(&server.config),
+                fetch: server.config.fetch.clone(),
                 time_range: None,
                 include_domains: vec![],
                 exclude_domains: vec![],

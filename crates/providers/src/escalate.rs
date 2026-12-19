@@ -4,12 +4,19 @@
 //! (`https://r.jina.ai/<url>`), which renders pages server-side and
 //! answers with markdown. The reader works keyless under rate limits;
 //! `JINA_API_KEY` raises them.
+//!
+//! ADR-0021 adds an optional DonSeTch rung: `[fetch] backend = "auto"`
+//! (default) tries the `donsetch` CLI first when it is installed and
+//! falls back to the builtin ladder; `"donsetch"` requires it and fetches
+//! only through it; `"builtin"` keeps the original ladder.
 
 use async_trait::async_trait;
+use vygr_core::config::{FetchConf, FetchMode};
 use vygr_core::provider::FetchProvider;
 use vygr_core::types::{truncate_chars, FetchPage};
 use vygr_core::VygrError;
 
+use crate::donsetch::{self, DonsetchFetch};
 use crate::fetch::HttpFetch;
 
 const READER_BASE: &str = "https://r.jina.ai/";
@@ -22,6 +29,8 @@ const THIN_HTML_CHARS: usize = 400;
 pub struct EscalatingFetch {
     inner: HttpFetch,
     http: reqwest::Client,
+    donsetch: Option<DonsetchFetch>,
+    mode: FetchMode,
     /// Set to false to disable the reader retry entirely.
     pub escalate: bool,
     /// Try the headless-browser rung after the reader fails (ADR-0019).
@@ -30,10 +39,53 @@ pub struct EscalatingFetch {
 }
 
 impl EscalatingFetch {
+    /// Builtin ladder only (plain HTTP, Jina reader, browser).
     pub fn new(inner: HttpFetch, http: reqwest::Client) -> Self {
+        Self::from_parts(inner, http, None, FetchMode::Builtin)
+    }
+
+    /// Build the configured ladder (`[fetch] backend`, ADR-0021).
+    pub fn from_conf(
+        inner: HttpFetch,
+        http: reqwest::Client,
+        conf: &FetchConf,
+    ) -> Result<Self, VygrError> {
+        let mode = conf.mode()?;
+        match mode {
+            FetchMode::Builtin => Ok(Self::from_parts(inner, http, None, mode)),
+            FetchMode::Auto => {
+                let donsetch = donsetch::available().then(DonsetchFetch::new);
+                Ok(Self::from_parts(inner, http, donsetch, mode))
+            }
+            FetchMode::Donsetch => {
+                if !donsetch::available() {
+                    return Err(VygrError::Config(
+                        "fetch backend 'donsetch' requires the donsetch binary; \
+                         install donsetch or set DONSETCH_BINARY"
+                            .to_string(),
+                    ));
+                }
+                Ok(Self::from_parts(
+                    inner,
+                    http,
+                    Some(DonsetchFetch::new()),
+                    mode,
+                ))
+            }
+        }
+    }
+
+    fn from_parts(
+        inner: HttpFetch,
+        http: reqwest::Client,
+        donsetch: Option<DonsetchFetch>,
+        mode: FetchMode,
+    ) -> Self {
         Self {
             inner,
             http,
+            donsetch,
+            mode,
             escalate: true,
             browser: cfg!(feature = "browser"),
         }
@@ -55,6 +107,30 @@ pub fn needs_escalation(page: Option<&FetchPage>) -> bool {
 #[async_trait]
 impl FetchProvider for EscalatingFetch {
     async fn fetch(&self, url: &str, max_chars: usize) -> Result<FetchPage, VygrError> {
+        match self.mode {
+            FetchMode::Donsetch => {
+                let fetcher = self.donsetch.as_ref().ok_or_else(|| {
+                    VygrError::Config(
+                        "fetch backend 'donsetch' is not configured (missing binary)".to_string(),
+                    )
+                })?;
+                return fetcher.fetch(url, max_chars).await;
+            }
+            FetchMode::Auto => {
+                if let Some(fetcher) = &self.donsetch {
+                    match fetcher.fetch(url, max_chars).await {
+                        Ok(page) => return Ok(page),
+                        Err(e) => {
+                            tracing::debug!(
+                                "donsetch fetch {url} failed; using builtin ladder: {e}"
+                            );
+                        }
+                    }
+                }
+            }
+            FetchMode::Builtin => {}
+        }
+
         let plain = self.inner.fetch(url, max_chars).await;
         if !self.escalate || !needs_escalation(plain.as_ref().ok()) {
             return plain;
@@ -140,5 +216,102 @@ mod tests {
         assert!(!needs_escalation(Some(&page("application/json", "{}"))));
         // Empty anything escalates.
         assert!(needs_escalation(Some(&page("text/html", "   "))));
+    }
+
+    #[cfg(unix)]
+    fn fake_donsetch(dir: &std::path::Path, body: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("fake-donsetch");
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path.to_string_lossy().to_string()
+    }
+
+    #[cfg(unix)]
+    async fn plain_server(body: &'static str) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 1024];
+                let _ = sock.read(&mut buf).await;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+            }
+        });
+        port
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn donsetch_mode_fetches_through_the_binary() {
+        let tmp = tempfile::tempdir().unwrap();
+        let binary = fake_donsetch(
+            tmp.path(),
+            r##"#!/bin/sh
+cat <<'EOF'
+{"ok":true,"content":"# Fake Page\nhttps://example.invalid/\n\ncontent from donsetch","meta":{"ok":true,"url":"https://example.invalid/","content_ok":true}}
+EOF
+"##,
+        );
+        let http = reqwest::Client::new();
+        let fetcher = EscalatingFetch::from_parts(
+            HttpFetch::new(http.clone()),
+            http,
+            Some(DonsetchFetch::with_binary(binary)),
+            FetchMode::Donsetch,
+        );
+        let page = fetcher
+            .fetch("https://unreachable.invalid/", 8000)
+            .await
+            .unwrap();
+        assert_eq!(page.title.as_deref(), Some("Fake Page"));
+        assert_eq!(page.final_url, "https://example.invalid/");
+        assert!(page.text.contains("content from donsetch"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn auto_mode_falls_back_to_plain_http_when_donsetch_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        let binary = fake_donsetch(
+            tmp.path(),
+            r#"#!/bin/sh
+echo '{"ok":false,"error":{"kind":"transient","message":"down"}}'
+exit 2
+"#,
+        );
+        let port = plain_server("plain fallback body").await;
+        let http = reqwest::Client::new();
+        let donsetch = Some(DonsetchFetch::with_binary(binary));
+        let fetcher = EscalatingFetch::from_parts(
+            HttpFetch::new(http.clone()),
+            http.clone(),
+            donsetch.clone(),
+            FetchMode::Auto,
+        );
+        let page = fetcher
+            .fetch(&format!("http://127.0.0.1:{port}/"), 8000)
+            .await
+            .unwrap();
+        assert!(page.text.contains("plain fallback body"));
+
+        // Strict donsetch mode does not fall back to plain HTTP.
+        let strict = EscalatingFetch::from_parts(
+            HttpFetch::new(http),
+            reqwest::Client::new(),
+            donsetch,
+            FetchMode::Donsetch,
+        );
+        let err = strict
+            .fetch(&format!("http://127.0.0.1:{port}/"), 8000)
+            .await
+            .unwrap_err();
+        assert!(err.is_retriable(), "{err}");
     }
 }

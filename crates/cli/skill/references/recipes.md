@@ -39,6 +39,16 @@ vygr research "topic" --llm ollama:qwen3:8b --depth 2..3 --breadth 3
 vygr research "topic" --llm pi --depth 1..2 --budget-usd 0.10   # quick pass
 ```
 
+## Route search or fetch through DonSeTch (when installed)
+
+```sh
+vygr search "rust async" --provider donsetch --format json
+vygr extract https://example.com --max-chars 8000              # auto uses donsetch if installed
+VGR_FETCH_BACKEND=donsetch vygr extract https://example.com    # require donsetch
+VGR_FETCH_BACKEND=builtin vygr extract https://example.com     # never invoke donsetch
+vygr providers --format json                                   # donsetch ready: true/false
+```
+
 ## Keep artifacts out of the repo
 
 ```sh

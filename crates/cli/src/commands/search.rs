@@ -68,12 +68,7 @@ pub async fn run(args: Args, http: reqwest::Client, cfg: &Config) -> Result<(), 
     let chain_spec = if args.all {
         vygr_providers::BUILTIN
             .iter()
-            .filter(|id| match vygr_providers::env_requirement(id) {
-                Some(env) => std::env::var(env)
-                    .map(|v| !v.trim().is_empty())
-                    .unwrap_or(false),
-                None => true,
-            })
+            .filter(|id| vygr_providers::ready(id, cfg))
             .cloned()
             .collect::<Vec<_>>()
             .join(",")
@@ -111,7 +106,11 @@ pub async fn run(args: Args, http: reqwest::Client, cfg: &Config) -> Result<(), 
     }
 
     if args.extract_top > 0 {
-        let fetcher = vygr_providers::HttpFetch::new(http);
+        let fetcher = vygr_providers::EscalatingFetch::from_conf(
+            vygr_providers::HttpFetch::new(http.clone()),
+            http.clone(),
+            &cfg.fetch,
+        )?;
         let indexed: Vec<usize> = (0..results.len().min(args.extract_top)).collect();
         let pages = join_all(
             indexed

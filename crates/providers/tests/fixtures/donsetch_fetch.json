@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "content": "# Example Domain\nhttps://example.com/\n\nThis domain is for use in illustrative examples in documents. You may use this domain in literature without prior coordination or asking for permission.",
+  "meta": {
+    "ok": true,
+    "url": "https://example.com/",
+    "content_ok": true,
+    "content_kind": "Page",
+    "read_status": "content",
+    "content_complete": true,
+    "lang": "en",
+    "changed": "new"
+  }
+}
