@@ -50,6 +50,9 @@ enum Commands {
     Schema,
     /// Show the effective configuration and file paths
     Config(commands::config::Args),
+    /// Interactive settings TUI: providers, chain order, fetch, research, LLM
+    #[command(alias = "setup")]
+    Settings(commands::settings::Args),
     /// Install the voyager skill into an agent harness
     Init(commands::init::Args),
     /// Inspect or clear the on-disk search cache
@@ -95,6 +98,7 @@ async fn main() {
         Commands::Models(args) => commands::models::run(args, http).await,
         Commands::Schema => commands::schema::run(),
         Commands::Config(args) => commands::config::run(args, &cfg),
+        Commands::Settings(args) => commands::settings::run(args, &cfg),
         Commands::Init(args) => commands::init::run(args),
         Commands::Cache(args) => commands::cache::run(args),
         Commands::Serve {

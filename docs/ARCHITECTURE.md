@@ -132,6 +132,10 @@ providers read their own env vars (`BRAVE_API_KEY`, `TAVILY_API_KEY`, …).
 `vygr providers` reports readiness. Page fetching is selected by
 `[fetch] backend = auto|donsetch|builtin` (env `VGR_FETCH_BACKEND`,
 ADR-0021); `auto` prefers the installed `donsetch` CLI when present.
+`vygr settings` (alias `setup`, ADR-0022) is an interactive ratatui/crossterm
+TUI over one config layer: provider chain order, fetch backend, research
+and LLM defaults with keyboard and mouse. `vygr config` remains the
+non-interactive machine-readable view.
 
 ## CLI machine contract (ADR-0008, ADR-0016)
 

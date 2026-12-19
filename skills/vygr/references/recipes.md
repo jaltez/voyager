@@ -49,6 +49,21 @@ VGR_FETCH_BACKEND=builtin vygr extract https://example.com     # never invoke do
 vygr providers --format json                                   # donsetch ready: true/false
 ```
 
+## Configure Voyager interactively (humans)
+
+```sh
+vygr settings               # TUI for the user config, keyboard + mouse
+vygr setup --project        # alias; edits the nearest .voyager.toml
+vygr settings --no-mouse    # keyboard-only (some terminals/tmux setups)
+```
+
+Tabs cover Providers (include/reorder the chain, readiness, SearXNG URL),
+Fetch (`auto|donsetch|builtin`), Research and LLM defaults. Keys: Tab
+switches tabs, ↑/↓ selects, Enter/Space edits or toggles, ←/→ adjusts
+numbers or reorders providers, `s` saves, `?` shows help, `q` quits
+(unsaved changes offer save/discard/cancel). Mouse: click tabs, checkboxes,
+fields, arrows and `[Save]`/`[Help]`/`[Quit]`; wheel scrolls.
+
 ## Keep artifacts out of the repo
 
 ```sh

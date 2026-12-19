@@ -260,6 +260,20 @@ Design fixed by [ADR-0021](decisions/0021-donsetch-integration.md).
       command already closed is no longer a broken-pipe error (which the
       harness backend classified as retriable)
 
+## Phase 12: interactive settings TUI (done, `v0.11.0`, ADR-0022)
+
+Design fixed by [ADR-0022](decisions/0022-settings-tui.md).
+
+- [x] `vygr settings` (alias `setup`) full-screen TUI for the user config
+      or nearest project `.voyager.toml` (`--project`), with `--no-mouse`
+- [x] Providers tab: chain membership/order, readiness status, SearXNG URL;
+      Fetch tab: backend mode; Research and LLM defaults with validated
+      edits, env-override warnings, help and save-quit confirmations
+- [x] Keyboard + mouse capture (tabs, checkboxes, fields, arrows, buttons,
+      wheel) with per-frame hit regions; TTY guard, terminal restore,
+      minimal 64x18 layout; save preserves unknown keys
+- [x] Model/store tests + TestBackend render/hit tests + PTY smoke test
+
 ## Deferred (researched, low priority)
 
 - [ ] Full OAuth Resource-Server support for the MCP HTTP server (the

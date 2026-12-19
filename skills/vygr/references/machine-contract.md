@@ -129,3 +129,13 @@ Page fetching: `[fetch] backend = "auto" | "donsetch" | "builtin"`
 falls back to the builtin HTTP -> Jina -> browser ladder; `donsetch`
 requires the binary; `builtin` never invokes it. `DONSETCH_BINARY`
 overrides the donsetch binary path.
+
+Humans can edit these layers interactively with `vygr settings` (alias
+`vygr setup`): a full-screen TUI for provider chain membership/order,
+fetch backend, research defaults and `[llm]` defaults, editing the user
+config or the nearest project `.voyager.toml` (`--project`). It requires a
+TTY (`--no-mouse` disables mouse capture) and is not a machine-output
+command; in scripts/headless agents use `vygr config --format json` or
+edit TOML directly. The TUI preserves unknown keys but rewrites
+formatting/comments on save; API keys remain env-only (the LLM tab stores
+only the key's env var name).

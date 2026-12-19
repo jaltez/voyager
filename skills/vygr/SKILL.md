@@ -2,7 +2,7 @@
 name: vygr
 description: Deep, multi-source web research using the vygr CLI (voyager). Use when a task needs exhaustive, well-cited investigation of a topic, such as comparing options, mapping a technology or market landscape, or fact-finding that benefits from multiple independent sources, rather than a single quick lookup.
 license: MIT
-version: 0.10.0
+version: 0.11.0
 ---
 
 # Voyager deep research (vygr)
@@ -63,6 +63,12 @@ offline with `vygr runs resume <name> --llm <spec>` (no new searches).
   values `auto|donsetch|builtin`; `DONSETCH_BINARY` overrides the binary,
   and `builtin` disables it). `--provider donsetch` routes search through
   the same configured engine.
+- **Interactive settings**: `vygr settings` (alias `vygr setup`) opens a
+  full-screen TUI for provider chain order, fetch backend, research and LLM
+  defaults (keyboard + mouse; `--project` edits the nearest
+  `.voyager.toml`, `--no-mouse` is keyboard-only). It requires a TTY —
+  agents in headless sessions should use `vygr config --format json` or
+  edit TOML directly instead of spawning it.
 
 ## References (load on demand)
 

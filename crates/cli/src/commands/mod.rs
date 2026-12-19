@@ -15,6 +15,7 @@ pub mod research;
 pub mod runs;
 pub mod schema;
 pub mod search;
+pub mod settings;
 pub mod update;
 
 use std::io::Read;

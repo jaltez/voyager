@@ -43,6 +43,7 @@ pub(crate) fn build_schema() -> serde_json::Value {
             "precedence": "CLI flags > VGR_DEFAULT_PROVIDER/VGR_LLM_BACKEND/VGR_LLM_MODEL/VGR_FETCH_BACKEND env > project .voyager.toml > ~/.config/voyager/config.toml > defaults",
             "keys_are_env_only": "API keys are never stored in config files; providers read their own env vars (see `vygr providers`)",
             "fetch_backend": "[fetch] backend = auto|donsetch|builtin; auto prefers the installed donsetch CLI and falls back to the builtin ladder; DONSETCH_BINARY overrides the binary on PATH",
+            "interactive_settings": "`vygr settings` (alias `setup`) opens a full-screen TUI for the user config (or the nearest `.voyager.toml` with --project); it requires a TTY. Use `vygr config --format json` for machine-readable output.",
             "sections_merge_per_field": "a config file section only overrides the fields it sets; other layers' values survive"
         }
     })
@@ -180,6 +181,10 @@ fn example_map() -> ExampleMap {
                 "pi mcp add voyager -- vygr serve",
                 "vygr serve --http 127.0.0.1:8080 --token <secret>",
             ],
+        ),
+        (
+            "settings",
+            vec!["vygr settings", "vygr setup --project --no-mouse"],
         ),
         ("doctor", vec!["vygr doctor --format json"]),
         (

@@ -24,6 +24,9 @@ vygr search "rust async" --provider donsetch
 # page fetches use donsetch first when installed ([fetch] backend = "auto")
 vygr extract https://example.com --max-chars 8000
 
+# interactive settings TUI (providers, chain order, fetch, research, LLM)
+vygr settings
+
 # results + inlined page content, machine output
 vygr search "oxidized borrows" --extract-top 3 --format json
 
@@ -59,6 +62,7 @@ cargo install --path crates/cli --bin vygr  # from a checkout
 | `vygr models [provider]` | browse the models.dev catalog and pricing |
 | `vygr schema` | machine-readable self-description derived from the CLI itself (every flag, default and choice) |
 | `vygr config` | effective configuration + file paths |
+| `vygr settings` (alias `vygr setup`) | interactive full-screen TUI: provider chain order, fetch backend, research and LLM defaults; keyboard + mouse, edits `~/.config/voyager/config.toml` (`--project` targets the nearest `.voyager.toml`; `--no-mouse` disables mouse capture) |
 | `vygr init --agent pi\|claude-code\|… [--detect] [--mcp]` | install the agent skill (+`references/`); `--detect` probes the running harness; `--mcp` registers the MCP server (see below) |
 | `vygr doctor` | environment self-check: providers, fetch backend, LLM backend, dirs, skill freshness |
 | `vygr cache dir\|clear` | inspect or clear the search cache |
@@ -80,9 +84,13 @@ reads the query from stdin. `vygr schema` explains itself.
 `VGR_FETCH_BACKEND`). Provider keys are env-only (`BRAVE_API_KEY`,
 `TAVILY_API_KEY`). The optional `donsetch` provider/fetcher shells out to
 the installed DonSeTch CLI (`DONSETCH_BINARY` overrides the binary on PATH)
-and inherits its keys, proxies, browser and cache. See `vygr config` for
-the effective layering and [ARCHITECTURE.md](docs/ARCHITECTURE.md) for
-details.
+and inherits its keys, proxies, browser and cache. Run `vygr settings` (or
+`vygr setup`) for an interactive TUI that edits the user config file —
+toggle and reorder providers, choose the fetch backend, and set research
+and LLM defaults with keyboard or mouse. `--project` targets the nearest
+`.voyager.toml`; unknown keys not shown by the TUI are preserved. See
+`vygr config` for the effective layering and
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
 ```toml
 default_provider = "ddgs,brave"
@@ -159,11 +167,16 @@ budget_usd = 0.50
   run artifacts, caching and distribution.
 - [Comparative analysis](docs/research/comparative-analysis.md): what was
   borrowed from tvly, GPT Researcher, hsearch, Web Forager and Librarium.
-- [Roadmap](docs/ROADMAP.md): phases 0-3 and 6-11 shipped; open items:
+- [Roadmap](docs/ROADMAP.md): phases 0-3 and 6-12 shipped; open items:
   skill publishing (needs a public repo) and full OAuth Resource-Server
   support for the MCP HTTP server.
 
 ## Status
+
+Phase 12 complete (`v0.11.0`, ADR-0022): interactive settings TUI
+`vygr settings` / `vygr setup` — provider chain ordering, fetch backend,
+research and LLM defaults with keyboard and mouse; edits the user config
+or the project `.voyager.toml` with `--project`.
 
 Phase 11 complete (`v0.10.0`, ADR-0021): optional `donsetch` search
 provider (`--provider donsetch`, listed by `vygr providers`/`doctor`,
